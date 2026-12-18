@@ -175,8 +175,10 @@
 
       <!-- Izin -->
       <section id="panelIzin" class="panel" role="tabpanel" hidden>
-        <h2>Ajukan izin</h2>
-        <form id="formIzin" class="card stack" novalidate>
+        <div class="split">
+          <div class="stack">
+            <h2>Ajukan izin</h2>
+            <form id="formIzin" class="card stack" novalidate>
           <div class="stack-xs">
             <label for="izinJenis">Jenis</label>
             <select id="izinJenis">
@@ -204,12 +206,16 @@
 
           <button type="submit" class="primary" id="btnKirimIzin">Kirim pengajuan</button>
           <p class="note" id="izinNama">Untuk: -</p>
-        </form>
+            </form>
+          </div>
 
-        <h2>Pengajuan saya</h2>
-        <ul class="list" id="daftarIzinSaya">
-          <li class="state state-empty">Belum ada pengajuan.</li>
-        </ul>
+          <div class="stack">
+            <h2>Pengajuan saya</h2>
+            <ul class="list" id="daftarIzinSaya">
+              <li class="state state-empty">Belum ada pengajuan.</li>
+            </ul>
+          </div>
+        </div>
       </section>
 
       <!-- Admin -->
@@ -223,6 +229,8 @@
           <p class="state state-loading" id="adminLoading" hidden>Memuat rekap bulan…</p>
           <p class="state state-error" id="adminError" hidden></p>
 
+          <div class="split">
+            <div class="stack">
           <div class="table-wrap" id="tabelRekap" hidden>
             <table class="table">
               <thead>
@@ -240,15 +248,19 @@
           </div>
           <p class="note" id="rekapNote" hidden>Telat dihitung dari jumlah hadir, bukan tambahan. Alpha = hari kerja (Senin&ndash;Jumat) dikurangi hadir dan izin disetujui.</p>
           <button type="button" class="secondary" id="btnExport" hidden>Unduh CSV rekap</button>
+            </div>
 
-          <h2>Pengajuan izin</h2>
-          <ul class="list" id="daftarIzinAdmin">
-            <li class="state state-empty">Belum ada pengajuan izin.</li>
-          </ul>
+            <div class="stack">
+              <h2>Pengajuan izin</h2>
+              <ul class="list" id="daftarIzinAdmin">
+                <li class="state state-empty">Belum ada pengajuan izin.</li>
+              </ul>
 
-          <div class="stack" id="blokMenunggu" hidden>
-            <h2>Pendaftar menunggu</h2>
-            <ul class="list" id="daftarMenunggu"></ul>
+              <div class="stack" id="blokMenunggu" hidden>
+                <h2>Pendaftar menunggu</h2>
+                <ul class="list" id="daftarMenunggu"></ul>
+              </div>
+            </div>
           </div>
 
           <h2>Absensi bulan ini</h2>
