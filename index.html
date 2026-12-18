@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Absensi Kantor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="shell">
+
+    <header class="topbar">
+      <h1>Absensi Kantor</h1>
+      <button type="button" class="text-btn" id="btnKeluar" hidden>Keluar</button>
+    </header>
+
+    <nav aria-label="Navigasi Absensi Kantor">
+      <div class="tabs" role="tablist" aria-label="Menu utama">
+        <button role="tab" class="tab is-active" data-tab="absen" aria-selected="true">Absen</button>
+        <button role="tab" class="tab" data-tab="riwayat" aria-selected="false">Riwayat</button>
+        <button role="tab" class="tab" data-tab="izin" aria-selected="false">Izin</button>
+        <button role="tab" class="tab" data-tab="admin" aria-selected="false" id="tabAdmin" hidden>Rekap</button>
+      </div>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- State: login -->
+    <section id="layarLogin" class="card stack">
+      <div class="stack-xs">
+        <h1>Masuk</h1>
+        <p class="muted" id="loginInfo">Masukkan PIN kantor untuk mulai.</p>
+      </div>
+      <form id="formLogin" class="stack" novalidate>
+        <div class="stack-xs">
+          <label for="pin">PIN</label>
+          <div class="input-row">
+            <input type="password" id="pin" inputmode="numeric" maxlength="8" autocomplete="one-time-code"
+              placeholder="4 digit">
+            <button type="button" class="ghost" id="btnLihatPin" aria-pressed="false"
+              aria-label="Tampilkan PIN">Lihat</button>
+          </div>
+        </div>
+        <button type="submit" class="primary" id="btnMasuk">Masuk</button>
+      </form>
+      <p class="note">PIN 4 digit dari admin. Lupa PIN? Hubungi HRD.</p>
+    </section>
+
+    <!-- State: app -->
+    <div id="app" hidden>
+
+      <!-- Absen -->
+      <section id="panelAbsen" class="panel" role="tabpanel">
+        <div class="stack-xs">
+          <label for="pilihKaryawan">Nama saya</label>
+          <select id="pilihKaryawan" class="picker" required></select>
+        </div>
+
+        <article class="card clock-card">
+          <div class="clock-head">
+            <div class="clock" id="jamServer">--:--</div>
+            <div class="date" id="tanggalServer">-</div>
+            <div class="shift-info" id="shiftInfo"></div>
+            <div class="shift-info" id="weekendNote" hidden>Hari ini akhir pekan. Absen tetap tercatat, hanya tidak
+              dihitung di rekap bulanan.</div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="primary big" id="btnMasukKerja" disabled>Absen Masuk</button>
+            <button type="button" class="primary big" id="btnPulangKerja" disabled>Absen Pulang</button>
+          </div>
+
+          <dl class="status-grid" id="statusHariIni" hidden>
+            <div><dt>Masuk</dt><dd id="stMasuk">-</dd></div>
+            <div><dt>Pulang</dt><dd id="stPulang">-</dd></div>
+            <div><dt>Status</dt><dd id="stStatus">-</dd></div>
+            <div><dt>Durasi</dt><dd id="stDurasi">-</dd></div>
+          </dl>
+        </article>
+
+        <p class="note">Jam mengikuti server kantor, bukan jam HP. Kalau jam absen salah, hubungi admin untuk diperbaiki
+          di sheet.</p>
+      </section>
+
+      <!-- Riwayat -->
+      <section id="panelRiwayat" class="panel" role="tabpanel" hidden>
+        <h2>Riwayat saya</h2>
+        <div class="stack" id="riwayatWrap">
+          <p class="state state-loading" id="riwayatLoading" hidden>Memuat riwayat…</p>
+          <p class="state state-empty" id="riwayatEmpty" hidden>Belum ada absensi tercatat. Absen masuk dulu di tab
+            Absen.</p>
+          <p class="state state-error" id="riwayatError" hidden></p>
+          <div class="table-wrap" id="tabelRiwayat" hidden>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th class="num">Masuk</th>
+                  <th class="num">Pulang</th>
+                  <th>Status</th>
+                  <th class="num">Jam kerja</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Izin -->
+      <section id="panelIzin" class="panel" role="tabpanel" hidden>
+        <h2>Ajukan izin</h2>
+        <form id="formIzin" class="card stack" novalidate>
+          <div class="stack-xs">
+            <label for="izinJenis">Jenis</label>
+            <select id="izinJenis">
+              <option value="Izin">Izin</option>
+              <option value="Cuti">Cuti</option>
+              <option value="Sakit">Sakit</option>
+            </select>
+          </div>
+
+          <div class="two">
+            <div class="stack-xs">
+              <label for="izinMulai">Mulai</label>
+              <input type="date" id="izinMulai" required>
+            </div>
+            <div class="stack-xs">
+              <label for="izinSelesai">Selesai</label>
+              <input type="date" id="izinSelesai" required>
+            </div>
+          </div>
+
+          <div class="stack-xs">
+            <label for="izinAlasan">Alasan</label>
+            <textarea id="izinAlasan" rows="3" maxlength="300" placeholder="Contoh: kontrol dokter gigi"></textarea>
+          </div>
+
+          <button type="submit" class="primary" id="btnKirimIzin">Kirim pengajuan</button>
+          <p class="note" id="izinNama">Untuk: -</p>
+        </form>
+
+        <h2>Pengajuan saya</h2>
+        <ul class="list" id="daftarIzinSaya">
+          <li class="state state-empty">Belum ada pengajuan.</li>
+        </ul>
+      </section>
+
+      <!-- Admin -->
+      <section id="panelAdmin" class="panel" role="tabpanel" hidden>
+        <div class="row-between">
+          <h2>Rekap bulan</h2>
+          <input type="month" id="bulan" aria-label="Pilih bulan">
+        </div>
+
+        <div class="stack" id="adminWrap">
+          <p class="state state-loading" id="adminLoading" hidden>Memuat rekap bulan…</p>
+          <p class="state state-error" id="adminError" hidden></p>
+
+          <div class="table-wrap" id="tabelRekap" hidden>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th class="num">Hadir</th>
+                  <th class="num">Telat</th>
+                  <th class="num">Izin</th>
+                  <th class="num">Alpha</th>
+                  <th class="num">Jam</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note" id="rekapNote" hidden>Telat dihitung dari jumlah hadir, bukan tambahan. Alpha = hari kerja (Senin&ndash;Jumat) dikurangi hadir dan izin disetujui.</p>
+          <button type="button" class="secondary" id="btnExport" hidden>Unduh CSV rekap</button>
+
+          <h2>Pengajuan izin</h2>
+          <ul class="list" id="daftarIzinAdmin">
+            <li class="state state-empty">Belum ada pengajuan izin.</li>
+          </ul>
+
+          <h2>Absensi bulan ini</h2>
+          <div class="table-wrap" id="tabelAbsensiAdmin" hidden>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Nama</th>
+                  <th class="num">Masuk</th>
+                  <th class="num">Pulang</th>
+                  <th class="num">Status</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="state state-empty" id="absensiAdminEmpty" hidden>Belum ada absensi tercatat bulan ini.</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
