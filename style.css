@@ -6,6 +6,7 @@
   --subtle: #efede7;
   --line: #d8d5cd;
   --line-strong: #b8b4aa;
+  --line-control: #8f8c84;
   --accent: #135e54;
   --accent-ink: #ffffff;
   --disabled-bg: #e4e6e3;
@@ -41,6 +42,28 @@ body {
   max-width: 560px;
   margin: 0 auto;
   padding: 16px 16px 32px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 20px;
+}
+
+.card h1 {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.3px;
+  margin: 0;
+}
+
+.card h2 {
+  margin: 0;
+}
+
+.card + .card {
+  margin-top: var(--gap);
 }
 
 .topbar {
@@ -91,7 +114,7 @@ p {
 .stack-xs {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .two {
@@ -133,9 +156,21 @@ textarea {
   min-height: 44px;
   padding: 10px 12px;
   background: var(--card);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   border-radius: var(--radius-control);
   font-size: 15px;
+}
+
+select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23525c68' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+select:has(option[value=""]:checked) {
+  color: var(--ink-soft);
 }
 
 textarea {
@@ -191,7 +226,7 @@ button:disabled {
 
 .secondary {
   background: var(--card);
-  border-color: var(--line-strong);
+  border-color: var(--line-control);
   color: var(--ink);
 }
 
@@ -201,7 +236,7 @@ button:disabled {
 
 .ghost {
   background: var(--card);
-  border-color: var(--line-strong);
+  border-color: var(--line-control);
   flex: 0 0 auto;
 }
 
@@ -221,16 +256,32 @@ button:disabled {
 }
 
 .text-btn {
-  background: transparent;
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  background: none;
   border: none;
-  color: var(--ink-soft);
+  color: var(--accent);
+  font-size: 13px;
   font-weight: 600;
-  padding: 8px 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .text-btn:hover {
-  color: var(--ink);
-  background: var(--subtle);
+  background: none;
+  color: #0f4c44;
+  text-decoration-thickness: 2px;
+}
+
+/* Pesan gagal di dalam kartu login, bukan cuma toast di bawah layar. */
+.login-error {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+  font-size: 13px;
 }
 
 .big {

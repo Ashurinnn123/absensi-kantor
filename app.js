@@ -124,6 +124,13 @@ function tampil(id, on = true) {
   if (el) el.hidden = !on;
 }
 
+function errorDi(id, msg) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = msg || "";
+  el.hidden = !msg;
+}
+
 // ---------- Jam ----------
 
 function renderJam() {
@@ -144,7 +151,11 @@ function sinkronJam(jamServer) {
 // ---------- Login ----------
 
 async function masuk(id, pin) {
+  const kotakError = $("formAdmin").hidden ? "loginError" : "adminError";
+  errorDi("loginError", "");
+  errorDi("adminError", "");
   $("btnMasuk").disabled = true;
+  $("btnMasukAdmin").disabled = true;
   try {
     const r = await apiGet("login", { id, pin }, 0);
     if (r.status !== "success") throw new Error(r.message || "PIN salah.");
@@ -189,9 +200,10 @@ async function masuk(id, pin) {
       state.id = "";
       state.nama = "";
     }
-    toast(e.message, true);
+    errorDi(kotakError, e.message);
   } finally {
     $("btnMasuk").disabled = false;
+    $("btnMasukAdmin").disabled = false;
   }
 }
 
@@ -219,19 +231,21 @@ async function muatNamaLogin() {
       state.pin = "";
     }
   } catch (e) {
-    $("loginInfo").textContent = e.message;
+    errorDi("loginError", "Gagal memuat daftar nama. " + e.message);
   }
 }
 
 function toggleFormAdmin(tampilForm) {
   $("formAdmin").hidden = !tampilForm;
   $("layarLoginUtama").hidden = tampilForm;
+  errorDi("adminError", "");
   if (tampilForm) $("pinAdmin").focus();
 }
 
 function toggleFormDaftar(tampilForm) {
   $("formDaftar").hidden = !tampilForm;
   $("layarLoginUtama").hidden = tampilForm;
+  errorDi("daftarError", "");
   if (tampilForm) {
     const sel = $("daftarShift");
     sel.innerHTML =
@@ -246,8 +260,9 @@ async function daftar(ev) {
   ev.preventDefault();
   const pin1 = $("daftarPin").value.trim();
   const pin2 = $("daftarPin2").value.trim();
-  if (!/^\d{4,6}$/.test(pin1)) return toast("PIN harus 4 sampai 6 angka.", true);
-  if (pin1 !== pin2) return toast("PIN dan ulanginya tidak sama.", true);
+  errorDi("daftarError", "");
+  if (!/^\d{4,6}$/.test(pin1)) return errorDi("daftarError", "PIN harus 4 sampai 6 angka.");
+  if (pin1 !== pin2) return errorDi("daftarError", "PIN dan ulanginya tidak sama.");
   $("btnDaftar").disabled = true;
   try {
     const r = await apiPost("daftar", {
@@ -256,13 +271,14 @@ async function daftar(ev) {
       shift: $("daftarShift").value,
       pin: pin1,
     });
-    toast(r.message, r.status !== "success");
-    if (r.status === "success") {
+    if (r.status !== "success") errorDi("daftarError", r.message);
+    else {
+      toast(r.message, false);
       $("formDaftar").reset();
       toggleFormDaftar(false);
     }
   } catch (e) {
-    toast(e.message, true);
+    errorDi("daftarError", e.message);
   } finally {
     $("btnDaftar").disabled = false;
   }

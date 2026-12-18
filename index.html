@@ -32,22 +32,24 @@
         <form id="formLogin" class="stack" novalidate>
           <div class="stack-xs">
             <label for="pilihLogin">Nama</label>
-            <select id="pilihLogin" class="picker" required></select>
+            <select id="pilihLogin" class="picker" required>
+              <option value="" selected>Memuat nama…</option>
+            </select>
           </div>
           <div class="stack-xs">
             <label for="pin">PIN</label>
             <div class="input-row">
               <input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off"
-                placeholder="4 sampai 6 angka">
+                placeholder="4&ndash;6 angka">
               <button type="button" class="ghost" id="btnLihatPin" aria-pressed="false"
                 aria-label="Tampilkan PIN">Lihat</button>
             </div>
           </div>
+          <p class="login-error" id="loginError" hidden></p>
           <button type="submit" class="primary" id="btnMasuk">Masuk</button>
         </form>
         <p class="note">PIN milikmu sendiri, bukan PIN kantor. Lupa PIN? Minta admin reset.</p>
-        <p class="note">Belum punya akun? <button type="button" class="text-btn" id="btnBukaDaftar">Daftar di
-            sini</button></p>
+        <p class="note">Belum punya akun? <button type="button" class="text-btn" id="btnBukaDaftar">Daftar di sini</button></p>
         <p class="note"><button type="button" class="text-btn" id="btnModeAdmin">Masuk sebagai admin</button></p>
       </div>
 
@@ -80,6 +82,7 @@
               required>
           </div>
         </div>
+        <p class="login-error" id="daftarError" hidden></p>
         <button type="submit" class="primary" id="btnDaftar">Kirim pendaftaran</button>
         <button type="button" class="text-btn" id="btnBatalDaftar">Kembali ke masuk</button>
       </form>
@@ -94,6 +97,7 @@
           <input type="password" id="pinAdmin" inputmode="numeric" maxlength="8" autocomplete="off"
             placeholder="PIN admin">
         </div>
+        <p class="login-error" id="adminError" hidden></p>
         <button type="submit" class="primary" id="btnMasukAdmin">Masuk</button>
         <button type="button" class="text-btn" id="btnBatalAdmin">Kembali ke masuk karyawan</button>
       </form>
