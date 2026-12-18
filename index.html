@@ -19,15 +19,6 @@
       <button type="button" class="text-btn" id="btnKeluar" hidden>Keluar</button>
     </header>
 
-    <nav aria-label="Navigasi Absensi Kantor">
-      <div class="tabs" role="tablist" aria-label="Menu utama">
-        <button role="tab" class="tab is-active" data-tab="absen" aria-selected="true">Absen</button>
-        <button role="tab" class="tab" data-tab="riwayat" aria-selected="false">Riwayat</button>
-        <button role="tab" class="tab" data-tab="izin" aria-selected="false">Izin</button>
-        <button role="tab" class="tab" data-tab="admin" aria-selected="false" id="tabAdmin" hidden>Rekap</button>
-      </div>
-    </nav>
-
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- State: login -->
@@ -53,6 +44,14 @@
 
     <!-- State: app -->
     <div id="app" hidden>
+      <nav aria-label="Navigasi Absensi Kantor">
+        <div class="tabs" role="tablist" aria-label="Menu utama">
+          <button role="tab" class="tab is-active" data-tab="absen" aria-selected="true">Absen</button>
+          <button role="tab" class="tab" data-tab="riwayat" aria-selected="false">Riwayat</button>
+          <button role="tab" class="tab" data-tab="izin" aria-selected="false">Izin</button>
+          <button role="tab" class="tab" data-tab="admin" aria-selected="false" id="tabAdmin" hidden>Rekap</button>
+        </div>
+      </nav>
 
       <!-- Absen -->
       <section id="panelAbsen" class="panel" role="tabpanel">
