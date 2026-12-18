@@ -141,19 +141,26 @@ sb2.setupSpreadsheet();
 SHEETS2.Karyawan.appendRow(["K01", "Budi", "Staf", "S1", "Ya"]);
 SHEETS2.Karyawan.appendRow(["K02", "Siti", "Akuntan", "S1", "Tidak"]);
 
-// absen hari kerja (Senin 2026-12-07) + hari libur (Sabtu 2026-12-05)
-SHEETS2.Absensi.appendRow(["2026-12-05", "K01", "Budi", "Reguler", "08:00", "17:00", "Tepat", 0, 540, ""]);
-SHEETS2.Absensi.appendRow(["2026-12-07", "K01", "Budi", "Reguler", "08:00", "17:00", "Tepat", 0, 540, ""]);
-let rk = sb2.rekapBulan("2026-12")[0];
+// absen hari kerja (Senin 2026-11-09) + hari libur (Sabtu 2026-11-07)
+SHEETS2.Absensi.appendRow(["2026-11-07", "K01", "Budi", "Reguler", "08:00", "17:00", "Tepat", 0, 540, ""]);
+SHEETS2.Absensi.appendRow(["2026-11-09", "K01", "Budi", "Reguler", "08:00", "17:00", "Tepat", 0, 540, ""]);
+const kerjaNov = sb2.hariKerjaBulan("2026-11").length;
+let rk = sb2.rekapBulan("2026-11")[0];
 assert.strictEqual(rk.hadir, 1, "absen Sabtu tidak boleh menambah hadir");
-assert.strictEqual(rk.alpha, 22);
+assert.strictEqual(rk.alpha, kerjaNov - 1);
 assert.strictEqual(rk.totalJam, 9);
 
 // hari yang sudah hadir jangan dihitung izin lagi
-SHEETS2.Izin.appendRow(["Z1", "K01", "Budi", "Cuti", "2026-12-07", "2026-12-07", "a", "Disetujui", "A", "x"]);
-rk = sb2.rekapBulan("2026-12")[0];
+SHEETS2.Izin.appendRow(["Z1", "K01", "Budi", "Cuti", "2026-11-09", "2026-11-09", "a", "Disetujui", "A", "x"]);
+rk = sb2.rekapBulan("2026-11")[0];
 assert.strictEqual(rk.izin, 0, "izin di hari hadir tidak dihitung dobel");
 assert.strictEqual(rk.hadir, 1);
+
+// bulan berjalan: hari yang belum lewat tidak boleh jadi alpha
+const bulanIni = sb2.hariIni().slice(0, 7);
+const lewat = sb2.hariKerjaBulan(bulanIni).filter((t) => t <= sb2.hariIni()).length;
+const rkIni = sb2.rekapBulan(bulanIni).find((k) => k.id === "K01");
+assert.strictEqual(rkIni.alpha, lewat, "alpha bulan berjalan hanya sampai hari ini");
 
 // karyawan nonaktif tidak boleh absen walau API dipanggil langsung
 assert.strictEqual(sb2.absenMasuk("K02", "").status, "error");

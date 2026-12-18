@@ -431,9 +431,14 @@ function riwayatData(idKaryawan) {
 }
 
 function rekapBulan(bulan) {
-  const kerja = hariKerjaBulan(bulan);
-  const awal = kerja[0] || bulan + "-01";
-  const akhir = kerja[kerja.length - 1] || bulan + "-31";
+  const semuaHariKerja = hariKerjaBulan(bulan);
+  // Bulan berjalan: hari yang belum lewat tidak boleh dihitung alpha.
+  const hariIniStr = hariIni();
+  const kerja = bulan === hariIniStr.slice(0, 7)
+    ? semuaHariKerja.filter((t) => t <= hariIniStr)
+    : semuaHariKerja;
+  const awal = kerja[0] || semuaHariKerja[0] || bulan + "-01";
+  const akhir = kerja[kerja.length - 1] || semuaHariKerja[semuaHariKerja.length - 1] || bulan + "-31";
 
   const absen = baca(CONFIG.SHEET_ABSEN)
     .map((r) => ({
