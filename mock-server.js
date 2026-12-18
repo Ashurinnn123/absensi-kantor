@@ -39,9 +39,25 @@ function buatSheet(nama, header) {
       },
       getValues: () =>
         Array.from({ length: nr }, (_, i) => (data[r - 1 + i] || []).slice(c - 1, c - 1 + nc)),
+      getLastColumn: () => {
+        let n = 0;
+        for (let i = 0; i < data.length; i++) n = Math.max(n, (data[i] || []).length);
+        return n;
+      },
+      setValue(v) {
+        while (data.length < r) data.push([]);
+        while (data[r - 1].length < c) data[r - 1].push("");
+        data[r - 1][c - 1] = v;
+        return this;
+      },
       setFontWeight() { return this; },
       clearDataValidations() { return this; },
     }),
+    getLastColumn: () => {
+      let n = 0;
+      for (let i = 0; i < data.length; i++) n = Math.max(n, (data[i] || []).length);
+      return n;
+    },
     appendRow(row) {
       const idx = data.length;
       while (data.length <= idx) data.push([]);
@@ -89,6 +105,8 @@ const sandbox = {
     createTextOutput: (s) => ({ s, setMimeType() { return { s }; } }),
   },
   Utilities: {
+    DigestAlgorithm: { SHA_256: "sha256" },
+    computeDigest: (alg, str) => Array.from(require("crypto").createHash("sha256").update(str, "utf8").digest()),
     formatDate: (d, tz, fmt) => {
       const p = (n) => String(n).padStart(2, "0");
       // Server tiruan pakai jam mesin lokal; produksi pakai zona Asia/Jakarta.
@@ -107,9 +125,9 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, "Code.gs"), "utf8"), sandbo
 // ---------- Data contoh ----------
 
 sandbox.setupSpreadsheet();
-SHEETS.Karyawan.appendRow(["K01", "Budi Santoso", "Staf Admin", "S1", "Ya"]);
-SHEETS.Karyawan.appendRow(["K02", "Siti Rahayu", "Akuntan", "S1", "Ya"]);
-SHEETS.Karyawan.appendRow(["K03", "Agus Wijaya", "Teknisi", "S2", "Ya"]);
+SHEETS.Karyawan.appendRow(["K01", "Budi Santoso", "Staf Admin", "S1", "Ya", sandbox.hashPin("K01", "1111")]);
+SHEETS.Karyawan.appendRow(["K02", "Siti Rahayu", "Akuntan", "S1", "Ya", sandbox.hashPin("K02", "2222")]);
+SHEETS.Karyawan.appendRow(["K03", "Agus Wijaya", "Teknisi", "S2", "Ya", sandbox.hashPin("K03", "3333")]);
 
 // ---------- HTTP ----------
 

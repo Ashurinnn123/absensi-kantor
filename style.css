@@ -209,6 +209,17 @@ button:disabled {
   background: var(--subtle);
 }
 
+/* Label "nama saya" di bawah pilih-nama admin */
+.whoami {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: #e8f1ef;
+  border-radius: var(--radius-control);
+  padding: 8px 12px;
+  margin: 0;
+}
+
 .text-btn {
   background: transparent;
   border: none;

@@ -10,16 +10,13 @@ const CONFIG = {
   SHEET_ABSEN: "Absensi",
   SHEET_IZIN: "Izin",
   TZ: "Asia/Jakarta",
-  get PIN_KARYAWAN() {
-    return PropertiesService.getScriptProperties().getProperty("PIN_KARYAWAN") || "";
-  },
   get PIN_ADMIN() {
     return PropertiesService.getScriptProperties().getProperty("PIN_ADMIN") || "";
   },
 };
 
 const HEADER = {
-  Karyawan: ["ID", "Nama", "Jabatan", "Shift_ID", "Aktif"],
+  Karyawan: ["ID", "Nama", "Jabatan", "Shift_ID", "Aktif", "PIN"],
   Shift: ["ID", "Nama", "Jam_Masuk", "Jam_Pulang", "Toleransi_Menit"],
   Absensi: [
     "Tanggal", "ID_Karyawan", "Nama", "Shift", "Jam_Masuk", "Jam_Keluar",
@@ -57,10 +54,16 @@ function setupSpreadsheet() {
   }
 
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty("PIN_KARYAWAN")) props.setProperty("PIN_KARYAWAN", "1234");
   if (!props.getProperty("PIN_ADMIN")) props.setProperty("PIN_ADMIN", "9281");
 
-  return "Siap. PIN_KARYAWAN=1234 PIN_ADMIN=9281. Ganti di Project Settings > Script Properties.";
+  // Sheet lama: tambahkan kolom PIN kalau belum ada.
+  const shK = ss.getSheetByName(CONFIG.SHEET_KARYAWAN);
+  const head = shK.getRange(1, 1, 1, Math.max(1, shK.getLastColumn())).getValues()[0].map(String);
+  if (head.indexOf("PIN") < 0) {
+    shK.getRange(1, head.length + 1).setValue("PIN").setFontWeight("bold");
+  }
+
+  return "Siap. PIN_ADMIN=9281 (ganti di Project Settings > Script Properties). PIN karyawan dibuat saat masing-masing mendaftar dari aplikasi.";
 }
 
 // ---------- Util ----------
@@ -126,6 +129,19 @@ function normalkanTanggal(v) {
 
 // ---------- Auth ----------
 
+// PIN disimpan sebagai hash, bukan teks. Garam tetap supaya hash sheet tidak
+// bisa dicocokkan dengan tabel hash PIN 4 digit yang beredar.
+const SALT_PIN = "absensi-kantor-v1";
+
+function hashPin(id, pin) {
+  return Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    SALT_PIN + "|" + String(id).trim() + "|" + String(pin).trim()
+  )
+    .map((b) => ((b < 0 ? b + 256 : b) + 0x100).toString(16).slice(1))
+    .join("");
+}
+
 function cekPin(pin) {
   const p = String(pin || "").trim();
   if (!p) return { valid: false, message: "PIN belum diisi." };
@@ -139,10 +155,6 @@ function cekPin(pin) {
     cache.remove("pin_fail");
     return { valid: true, admin: true };
   }
-  if (CONFIG.PIN_KARYAWAN && p === CONFIG.PIN_KARYAWAN) {
-    cache.remove("pin_fail");
-    return { valid: true, admin: false };
-  }
 
   const gagal = Number(cache.get("pin_fail") || 0) + 1;
   if (gagal >= 8) {
@@ -151,20 +163,152 @@ function cekPin(pin) {
   } else {
     cache.put("pin_fail", String(gagal), 600);
   }
-  return { valid: false, message: "PIN salah." };
+  return { valid: false, message: "PIN admin salah." };
+}
+
+/** Cek PIN milik satu karyawan. Rate limit per akun, bukan per IP. */
+function authKaryawan(id, pin) {
+  const key = "akun_" + String(id || "").trim();
+  if (!key || key === "akun_") return { valid: false, message: "Pilih nama dulu." };
+
+  const row = baca(CONFIG.SHEET_KARYAWAN).find((r) => String(r.ID).trim() === key.slice(5));
+  if (!row) return { valid: false, message: "Akun tidak ditemukan." };
+
+  const aktif = String(row.Aktif).trim().toLowerCase();
+  if (aktif === "menunggu") {
+    return { valid: false, message: "Pendaftaran masih menunggu persetujuan admin." };
+  }
+  if (aktif !== "ya") return { valid: false, message: "Akun ini tidak aktif. Hubungi admin." };
+
+  const hash = String(row.PIN || "").trim();
+  if (!hash) return { valid: false, message: "PIN akun belum dibuat. Daftar ulang atau hubungi admin." };
+
+  const cache = CacheService.getScriptCache();
+  if (cache.get(key + "_lock")) {
+    return { valid: false, message: "Terlalu banyak PIN salah. Coba lagi 5 menit." };
+  }
+  if (hashPin(id, String(pin || "")) !== hash) {
+    const gagal = Number(cache.get(key) || 0) + 1;
+    if (gagal >= 8) {
+      cache.put(key + "_lock", "1", 300);
+      cache.remove(key);
+    } else {
+      cache.put(key, String(gagal), 600);
+    }
+    return { valid: false, message: "PIN salah." };
+  }
+
+  cache.remove(key);
+  cache.remove(key + "_lock");
+  return {
+    valid: true,
+    admin: false,
+    karyawan: {
+      id: String(row.ID).trim(),
+      nama: String(row.Nama).trim(),
+      jabatan: String(row.Jabatan || "").trim(),
+    },
+  };
+}
+
+/** Karyawan pakai PIN sendiri, admin pakai PIN_ADMIN. */
+function authAksi(id, pin) {
+  const p = String(pin || "").trim();
+  if (!p) return { valid: false, message: "PIN belum diisi." };
+  if (CONFIG.PIN_ADMIN && p === CONFIG.PIN_ADMIN) return { valid: true, admin: true };
+  return authKaryawan(id, p);
+}
+
+// ---------- Pendaftaran akun ----------
+
+function daftarkanKaryawan(namaRaw, jabatanRaw, shiftId, pinRaw) {
+  const nama = bersih(namaRaw, 60);
+  const jabatan = bersih(jabatanRaw, 40);
+  const pin = String(pinRaw || "").trim();
+  const shift = String(shiftId || "").trim();
+
+  if (nama.length < 3) return { status: "error", message: "Nama minimal 3 huruf." };
+  if (!/^\d{4,6}$/.test(pin)) return { status: "error", message: "PIN harus 4 sampai 6 angka." };
+  if (shift && !petaShift()[shift]) return { status: "error", message: "Shift tidak dikenal." };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const rows = baca(CONFIG.SHEET_KARYAWAN);
+    if (rows.some((r) => String(r.Nama).trim().toLowerCase() === nama.toLowerCase())) {
+      return {
+        status: "error",
+        message: "Nama itu sudah terdaftar. Kalau memang akunmu, minta admin reset PIN.",
+      };
+    }
+
+    let nomorTerbesar = 0;
+    rows.forEach((r) => {
+      const m = /^K(\d+)$/i.exec(String(r.ID).trim());
+      if (m) nomorTerbesar = Math.max(nomorTerbesar, Number(m[1]));
+    });
+    const id = "K" + String(nomorTerbesar + 1).padStart(2, "0");
+
+    sh(CONFIG.SHEET_KARYAWAN).appendRow([id, nama, jabatan, shift, "Menunggu", hashPin(id, pin)]);
+    return {
+      status: "success",
+      id: id,
+      message: "Pendaftaran terkirim. Tunggu persetujuan admin sebelum bisa absen.",
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function setujuiKaryawan(id, keputusan, oleh) {
+  const putusan = String(keputusan || "").trim();
+  if (putusan !== "Setujui" && putusan !== "Tolak") {
+    return { status: "error", message: "Keputusan tidak dikenal." };
+  }
+
+  const sheet = sh(CONFIG.SHEET_KARYAWAN);
+  const v = sheet.getDataRange().getValues();
+  const head = v[0].map(String);
+  const kolId = head.indexOf("ID");
+  const kolAktif = head.indexOf("Aktif");
+  if (kolId < 0 || kolAktif < 0) return { status: "error", message: "Header sheet Karyawan tidak dikenal." };
+
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][kolId]).trim() !== String(id || "").trim()) continue;
+    if (String(v[i][kolAktif]).trim().toLowerCase() !== "menunggu") {
+      return { status: "error", message: "Akun ini tidak sedang menunggu persetujuan." };
+    }
+    sheet.getRange(i + 1, kolAktif + 1).setValue(putusan === "Setujui" ? "Ya" : "Tidak");
+    return {
+      status: "success",
+      message: putusan === "Setujui" ? "Akun disetujui, karyawan sudah bisa absen." : "Pendaftaran ditolak.",
+    };
+  }
+  return { status: "error", message: "Akun tidak ditemukan." };
 }
 
 // ---------- Data untuk klien ----------
 
 function daftarKaryawan() {
   return baca(CONFIG.SHEET_KARYAWAN)
-    .filter((r) => String(r.Aktif).trim().toLowerCase() !== "tidak")
+    .filter((r) => String(r.Aktif).trim().toLowerCase() === "ya")
     .map((r) => ({
       id: String(r.ID).trim(),
       nama: String(r.Nama).trim(),
       jabatan: String(r.Jabatan || "").trim(),
     }))
     .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+}
+
+function daftarMenunggu() {
+  return baca(CONFIG.SHEET_KARYAWAN)
+    .filter((r) => String(r.Aktif).trim().toLowerCase() === "menunggu")
+    .map((r) => ({
+      id: String(r.ID).trim(),
+      nama: String(r.Nama).trim(),
+      jabatan: String(r.Jabatan || "").trim(),
+      shift: String(r.Shift_ID || "").trim(),
+    }));
 }
 
 function petaShift() {
@@ -184,7 +328,7 @@ function petaShift() {
 function karyawanAktif(idKaryawan) {
   const k = baca(CONFIG.SHEET_KARYAWAN).find((r) => String(r.ID).trim() === idKaryawan);
   if (!k) return null;
-  return String(k.Aktif).trim().toLowerCase() === "tidak" ? null : k;
+  return String(k.Aktif).trim().toLowerCase() === "ya" ? k : null;
 }
 
 function shiftKaryawan(idKaryawan) {
@@ -387,9 +531,8 @@ function hariKerjaBulan(bulan) {
 
 // ---------- Data untuk klien ----------
 
-function bootData(admin) {
+function bootData() {
   return {
-    admin: !!admin,
     karyawan: daftarKaryawan(),
     shift: petaShift(),
     tanggal: hariIni(),
@@ -517,6 +660,7 @@ function dataAdmin(bulan) {
     ringkasan: rekapBulan(bulan),
     absensi: rows.sort((a, b) => (b.tanggal + b.masuk).localeCompare(a.tanggal + a.masuk)),
     izin: izin.sort((a, b) => b.dibuat.localeCompare(a.dibuat)),
+    menunggu: daftarMenunggu(),
   };
 }
 
@@ -528,20 +672,33 @@ function doGet(e) {
     return json({ status: "ok", message: "API Absensi Kantor. Frontend statis memanggil endpoint ?action=…" });
   }
 
-  const auth = cekPin(p.pin);
-  if (!auth.valid) return json({ status: "error", message: auth.message });
-
   try {
+    // Daftar nama untuk dropdown login, bukan data rahasia.
     if (p.action === "boot") {
-      return json(Object.assign({ status: "success" }, bootData(auth.admin)));
+      return json(Object.assign({ status: "success" }, bootData()));
     }
-    if (p.action === "hariIni") {
-      return json(Object.assign({ status: "success" }, hariIniData(p.id)));
+
+    if (p.action === "login") {
+      const auth = authAksi(p.id, p.pin);
+      if (!auth.valid) return json({ status: "error", message: auth.message });
+      return json({
+        status: "success",
+        admin: !!auth.admin,
+        karyawan: auth.karyawan || null,
+        tanggal: hariIni(),
+        jamServer: jamSekarang(),
+      });
     }
-    if (p.action === "riwayat") {
-      return json(Object.assign({ status: "success" }, riwayatData(p.id)));
+
+    if (p.action === "hariIni" || p.action === "riwayat") {
+      const auth = authAksi(p.id, p.pin);
+      if (!auth.valid) return json({ status: "error", message: auth.message });
+      const data = p.action === "hariIni" ? hariIniData(p.id) : riwayatData(p.id);
+      return json(Object.assign({ status: "success" }, data));
     }
+
     if (p.action === "admin") {
+      const auth = cekPin(p.pin);
       if (!auth.admin) return json({ status: "error", message: "PIN admin diperlukan." });
       return json(dataAdmin(p.bulan || hariIni().slice(0, 7)));
     }
@@ -559,10 +716,23 @@ function doPost(e) {
     return json({ status: "error", message: "Body bukan JSON." });
   }
 
-  const auth = cekPin(body.pin);
-  if (!auth.valid) return json({ status: "error", message: auth.message });
-
   try {
+    if (body.action === "daftar") {
+      return json(daftarkanKaryawan(body.nama, body.jabatan, body.shift, body.pin));
+    }
+
+    const admin = cekPin(body.pin);
+    if (body.action === "prosesIzin" || body.action === "setujuiKaryawan") {
+      if (!admin.admin) return json({ status: "error", message: "PIN admin diperlukan." });
+      if (body.action === "prosesIzin") {
+        return json(prosesIzin(body.idIzin, body.keputusan, "Admin"));
+      }
+      return json(setujuiKaryawan(body.id, body.keputusan, "Admin"));
+    }
+
+    const auth = authAksi(body.id, body.pin);
+    if (!auth.valid) return json({ status: "error", message: auth.message });
+
     switch (body.action) {
       case "masuk":
         return json(absenMasuk(body.id, body.catatan));
@@ -570,9 +740,6 @@ function doPost(e) {
         return json(absenPulang(body.id));
       case "izin":
         return json(ajukanIzin(body.id, body.jenis, body.mulai, body.selesai, body.alasan));
-      case "prosesIzin":
-        if (!auth.admin) return json({ status: "error", message: "PIN admin diperlukan." });
-        return json(prosesIzin(body.idIzin, body.keputusan, "Admin"));
       default:
         return json({ status: "error", message: "Aksi tidak dikenal." });
     }

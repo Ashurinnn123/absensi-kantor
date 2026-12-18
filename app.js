@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const store = typeof sessionStorage !== "undefined" ? sessionStorage : { getItem: () => "", setItem() {}, removeItem() {} };
 const state = {
   pin: store.getItem("absensi_pin") || "",
+  nama: store.getItem("absensi_nama") || "",
   admin: false,
   karyawan: [],
   shift: {},
@@ -142,16 +143,19 @@ function sinkronJam(jamServer) {
 
 // ---------- Login ----------
 
-async function masuk(pin) {
+async function masuk(id, pin) {
   $("btnMasuk").disabled = true;
   try {
-    const r = await apiGet("boot", { pin }, 0);
+    const r = await apiGet("login", { id, pin }, 0);
     if (r.status !== "success") throw new Error(r.message || "PIN salah.");
     state.pin = pin;
     state.admin = !!r.admin;
-    state.karyawan = r.karyawan || [];
+    state.id = state.admin ? "" : r.karyawan.id;
+    state.nama = state.admin ? "Admin" : r.karyawan.nama;
     state.shift = r.shift || {};
     store.setItem("absensi_pin", pin);
+    store.setItem("absensi_id", state.id);
+    store.setItem("absensi_nama", state.nama);
     sinkronJam(r.jamServer);
     $("tanggalServer").textContent = tanggalIndo(r.tanggal);
     // Hari kerja rekap = Senin-Jumat, jadi akhir pekan ditandai supaya tidak bingung.
@@ -161,23 +165,106 @@ async function masuk(pin) {
     $("bulan").value = r.tanggal.slice(0, 7);
     $("izinMulai").value = r.tanggal;
     $("izinSelesai").value = r.tanggal;
-    $("loginInfo").textContent = state.admin ? "Mode admin: rekap semua karyawan." : "Masukkan PIN kantor untuk mulai.";
+    $("sayaNama").textContent = "Masuk sebagai " + state.nama;
+    $("izinNama").textContent = "Untuk: " + state.nama;
     tampil("layarLogin", false);
     tampil("app", true);
     $("btnKeluar").hidden = false;
     $("tabAdmin").hidden = !state.admin;
-    isiPilihanKaryawan();
-    if (!state.id && state.karyawan.length) updateShiftInfo(null);
-    await bootSetelahLogin();
+    tampil("wrapPilihNama", !!state.admin);
+    tampil("sayaNama", !state.admin);
+    if (!state.admin) {
+      await bootSetelahLogin();
+    } else {
+      isiPilihanKaryawan();
+      await muatAdmin($("bulan").value);
+    }
   } catch (e) {
-    // PIN tersimpan bisa basi kalau admin menggantinya. Bersihkan supaya tidak gagal terus.
+    // Sesi tersimpan bisa basi kalau admin mengganti PIN. Bersihkan supaya tidak gagal terus.
     if (state.pin) {
       store.removeItem("absensi_pin");
+      store.removeItem("absensi_id");
+      store.removeItem("absensi_nama");
       state.pin = "";
+      state.id = "";
+      state.nama = "";
     }
     toast(e.message, true);
   } finally {
     $("btnMasuk").disabled = false;
+  }
+}
+
+async function muatNamaLogin() {
+  try {
+    const r = await apiGet("boot", {}, 0);
+    if (r.status !== "success") throw new Error(r.message);
+    state.karyawan = r.karyawan || [];
+    state.shift = r.shift || {};
+    const sel = $("pilihLogin");
+    sel.innerHTML =
+      '<option value="">Pilih nama…</option>' +
+      state.karyawan
+        .map((k) => `<option value="${esc(k.id)}">${esc(k.nama)}${k.jabatan ? " · " + esc(k.jabatan) : ""}</option>`)
+        .join("");
+    sel.disabled = !state.karyawan.length;
+    $("loginEmpty").hidden = !!state.karyawan.length;
+    // Restorasi sesi lama: nama harus masih ada di daftar.
+    if (state.id && state.pin && state.karyawan.some((k) => k.id === state.id)) {
+      $("pilihLogin").value = state.id;
+      masuk(state.id, state.pin);
+    } else if (state.id) {
+      // Nama tersimpan sudah tidak aktif; buang sesinya.
+      state.id = "";
+      state.pin = "";
+    }
+  } catch (e) {
+    $("loginInfo").textContent = e.message;
+  }
+}
+
+function toggleFormAdmin(tampilForm) {
+  $("formAdmin").hidden = !tampilForm;
+  $("layarLoginUtama").hidden = tampilForm;
+  if (tampilForm) $("pinAdmin").focus();
+}
+
+function toggleFormDaftar(tampilForm) {
+  $("formDaftar").hidden = !tampilForm;
+  $("layarLoginUtama").hidden = tampilForm;
+  if (tampilForm) {
+    const sel = $("daftarShift");
+    sel.innerHTML =
+      '<option value="">Tanpa shift (diatur admin)</option>' +
+      Object.values(state.shift)
+        .map((s) => `<option value="${esc(s.id)}">${esc(s.nama)} · ${esc(s.masuk)}-${esc(s.pulang)}</option>`)
+        .join("");
+  }
+}
+
+async function daftar(ev) {
+  ev.preventDefault();
+  const pin1 = $("daftarPin").value.trim();
+  const pin2 = $("daftarPin2").value.trim();
+  if (!/^\d{4,6}$/.test(pin1)) return toast("PIN harus 4 sampai 6 angka.", true);
+  if (pin1 !== pin2) return toast("PIN dan ulanginya tidak sama.", true);
+  $("btnDaftar").disabled = true;
+  try {
+    const r = await apiPost("daftar", {
+      nama: $("daftarNama").value,
+      jabatan: $("daftarJabatan").value,
+      shift: $("daftarShift").value,
+      pin: pin1,
+    });
+    toast(r.message, r.status !== "success");
+    if (r.status === "success") {
+      $("formDaftar").reset();
+      toggleFormDaftar(false);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    $("btnDaftar").disabled = false;
   }
 }
 
@@ -210,6 +297,7 @@ async function bootSetelahLogin() {
 function keluar() {
   store.removeItem("absensi_pin");
   store.removeItem("absensi_id");
+  store.removeItem("absensi_nama");
   location.reload();
 }
 
@@ -407,6 +495,7 @@ async function muatAdmin(bulan) {
     renderRekap(r.ringkasan || []);
     renderIzinAdmin(r.izin || []);
     renderAbsensiAdmin(r.absensi || []);
+    renderMenunggu(r.menunggu || []);
   } catch (e) {
     tampil("adminLoading", false);
     $("adminError").textContent = e.message;
@@ -503,6 +592,44 @@ async function prosesIzin(idIzin, keputusan) {
   }
 }
 
+function renderMenunggu(list) {
+  const wrap = $("blokMenunggu");
+  if (!list.length) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  $("daftarMenunggu").innerHTML = list
+    .map(
+      (k) => `<li>
+        <div class="item-row">
+          <div class="item-main">
+            <span class="item-title">${esc(k.nama)}${k.jabatan ? " · " + esc(k.jabatan) : ""}</span>
+            <span class="item-sub">${esc(k.id)}${k.shift ? " · shift " + esc(k.shift) : ""}</span>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button type="button" class="primary" data-setujui-akun="${esc(k.id)}">Setujui</button>
+          <button type="button" class="secondary" data-tolak-akun="${esc(k.id)}">Tolak</button>
+        </div>
+      </li>`
+    )
+    .join("");
+}
+
+async function prosesKaryawan(id, keputusan) {
+  try {
+    const r = await apiPost("setujuiKaryawan", { id, keputusan });
+    toast(r.message, r.status !== "success");
+    if (r.status === "success") {
+      await muatNamaLogin();
+      await muatAdmin($("bulan").value);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
 function unduhCsv() {
   if (!rekapTerakhir.length) return;
   const bulan = $("bulan").value || "";
@@ -537,11 +664,28 @@ function gantiTab(nama) {
 // ---------- Init ----------
 
 function init() {
+  muatNamaLogin();
+
   $("formLogin").addEventListener("submit", (e) => {
     e.preventDefault();
+    const id = $("pilihLogin").value;
     const pin = $("pin").value.trim();
+    if (!id) return toast("Pilih nama dulu.", true);
     if (!pin) return toast("PIN belum diisi.", true);
-    masuk(pin);
+    masuk(id, pin);
+  });
+
+  $("btnBukaDaftar").addEventListener("click", () => toggleFormDaftar(true));
+  $("btnBatalDaftar").addEventListener("click", () => toggleFormDaftar(false));
+  $("formDaftar").addEventListener("submit", daftar);
+
+  $("btnModeAdmin").addEventListener("click", () => toggleFormAdmin(true));
+  $("btnBatalAdmin").addEventListener("click", () => toggleFormAdmin(false));
+  $("formAdmin").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pin = $("pinAdmin").value.trim();
+    if (!pin) return toast("PIN admin belum diisi.", true);
+    masuk("", pin);
   });
 
   $("btnLihatPin").addEventListener("click", () => {
@@ -570,6 +714,13 @@ function init() {
     if (t) prosesIzin(t.dataset.tolak, "Ditolak");
   });
 
+  $("daftarMenunggu").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-setujui-akun]");
+    const t = e.target.closest("[data-tolak-akun]");
+    if (s) prosesKaryawan(s.dataset.setujuiAkun, "Setujui");
+    if (t) prosesKaryawan(t.dataset.tolakAkun, "Tolak");
+  });
+
   $("bulan").addEventListener("change", (e) => muatAdmin(e.target.value));
 
   $("izinMulai").value = tanggalLokal();
@@ -577,8 +728,6 @@ function init() {
 
   renderJam();
   setInterval(renderJam, 1000);
-
-  if (state.pin) masuk(state.pin);
 
   window.addEventListener("online", () => muatHariIni());
   window.addEventListener("offline", () => toast("Offline. Absen tidak bisa dikirim.", true));

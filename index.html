@@ -23,23 +23,80 @@
 
     <!-- State: login -->
     <section id="layarLogin" class="card stack">
-      <div class="stack-xs">
-        <h1>Masuk</h1>
-        <p class="muted" id="loginInfo">Masukkan PIN kantor untuk mulai.</p>
-      </div>
-      <form id="formLogin" class="stack" novalidate>
+      <div id="layarLoginUtama" class="stack">
         <div class="stack-xs">
-          <label for="pin">PIN</label>
-          <div class="input-row">
-            <input type="password" id="pin" inputmode="numeric" maxlength="8" autocomplete="one-time-code"
-              placeholder="4 digit">
-            <button type="button" class="ghost" id="btnLihatPin" aria-pressed="false"
-              aria-label="Tampilkan PIN">Lihat</button>
+          <h1>Masuk</h1>
+          <p class="muted" id="loginInfo">Pilih namamu, lalu masukkan PIN akun.</p>
+          <p class="state state-empty" id="loginEmpty" hidden>Belum ada karyawan aktif. Daftar dulu lewat tombol di bawah.</p>
+        </div>
+        <form id="formLogin" class="stack" novalidate>
+          <div class="stack-xs">
+            <label for="pilihLogin">Nama</label>
+            <select id="pilihLogin" class="picker" required></select>
+          </div>
+          <div class="stack-xs">
+            <label for="pin">PIN</label>
+            <div class="input-row">
+              <input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off"
+                placeholder="4 sampai 6 angka">
+              <button type="button" class="ghost" id="btnLihatPin" aria-pressed="false"
+                aria-label="Tampilkan PIN">Lihat</button>
+            </div>
+          </div>
+          <button type="submit" class="primary" id="btnMasuk">Masuk</button>
+        </form>
+        <p class="note">PIN milikmu sendiri, bukan PIN kantor. Lupa PIN? Minta admin reset.</p>
+        <p class="note">Belum punya akun? <button type="button" class="text-btn" id="btnBukaDaftar">Daftar di
+            sini</button></p>
+        <p class="note"><button type="button" class="text-btn" id="btnModeAdmin">Masuk sebagai admin</button></p>
+      </div>
+
+      <form id="formDaftar" class="stack" hidden novalidate>
+        <div class="stack-xs">
+          <h2>Daftar akun</h2>
+          <p class="muted">Pilih PIN sendiri. Admin perlu menyetujui sebelum akun bisa dipakai absen.</p>
+        </div>
+        <div class="stack-xs">
+          <label for="daftarNama">Nama lengkap</label>
+          <input id="daftarNama" maxlength="60" placeholder="Contoh: Rina Kusuma" required>
+        </div>
+        <div class="stack-xs">
+          <label for="daftarJabatan">Jabatan</label>
+          <input id="daftarJabatan" maxlength="40" placeholder="Opsional, contoh: Staf Admin">
+        </div>
+        <div class="stack-xs">
+          <label for="daftarShift">Shift</label>
+          <select id="daftarShift"></select>
+        </div>
+        <div class="two">
+          <div class="stack-xs">
+            <label for="daftarPin">PIN baru</label>
+            <input type="password" id="daftarPin" inputmode="numeric" maxlength="6" placeholder="4-6 angka"
+              required>
+          </div>
+          <div class="stack-xs">
+            <label for="daftarPin2">Ulangi PIN</label>
+            <input type="password" id="daftarPin2" inputmode="numeric" maxlength="6" placeholder="4-6 angka"
+              required>
           </div>
         </div>
-        <button type="submit" class="primary" id="btnMasuk">Masuk</button>
+        <button type="submit" class="primary" id="btnDaftar">Kirim pendaftaran</button>
+        <button type="button" class="text-btn" id="btnBatalDaftar">Kembali ke masuk</button>
       </form>
-      <p class="note">PIN 4 digit dari admin. Lupa PIN? Hubungi HRD.</p>
+
+      <form id="formAdmin" class="stack" hidden novalidate>
+        <div class="stack-xs">
+          <h2>Masuk admin</h2>
+          <p class="muted">PIN admin ada di Script Properties project Apps Script.</p>
+        </div>
+        <div class="stack-xs">
+          <label for="pinAdmin">PIN admin</label>
+          <input type="password" id="pinAdmin" inputmode="numeric" maxlength="8" autocomplete="off"
+            placeholder="PIN admin">
+        </div>
+        <button type="submit" class="primary" id="btnMasukAdmin">Masuk</button>
+        <button type="button" class="text-btn" id="btnBatalAdmin">Kembali ke masuk karyawan</button>
+      </form>
     </section>
 
     <!-- State: app -->
@@ -55,10 +112,11 @@
 
       <!-- Absen -->
       <section id="panelAbsen" class="panel" role="tabpanel">
-        <div class="stack-xs">
-          <label for="pilihKaryawan">Nama saya</label>
+        <div class="stack-xs" id="wrapPilihNama" hidden>
+          <label for="pilihKaryawan">Nama karyawan</label>
           <select id="pilihKaryawan" class="picker" required></select>
         </div>
+        <p class="whoami" id="sayaNama" hidden></p>
 
         <article class="card clock-card">
           <div class="clock-head">
@@ -183,6 +241,11 @@
           <ul class="list" id="daftarIzinAdmin">
             <li class="state state-empty">Belum ada pengajuan izin.</li>
           </ul>
+
+          <div class="stack" id="blokMenunggu" hidden>
+            <h2>Pendaftar menunggu</h2>
+            <ul class="list" id="daftarMenunggu"></ul>
+          </div>
 
           <h2>Absensi bulan ini</h2>
           <div class="table-wrap" id="tabelAbsensiAdmin" hidden>

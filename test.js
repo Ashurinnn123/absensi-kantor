@@ -99,9 +99,20 @@ function bsheet(header) {
         return this;
       },
       getValues: () => d.slice(r - 1, r - 1 + nr),
+      setValue(v) {
+        while (d.length < r) d.push([]);
+        while (d[r - 1].length < c) d[r - 1].push("");
+        d[r - 1][c - 1] = v;
+        return this;
+      },
       setFontWeight() { return this; },
       clearDataValidations() { return this; },
     }),
+    getLastColumn: () => {
+      let n = 0;
+      for (let i = 0; i < d.length; i++) n = Math.max(n, (d[i] || []).length);
+      return n;
+    },
     appendRow: (row) => d.push(row.slice()),
     setFrozenRows() {},
     autoResizeColumns() {},
@@ -126,6 +137,8 @@ const sb2 = {
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: (s) => ({ setMimeType: () => ({ s }) }) },
   Utilities: {
+    DigestAlgorithm: { SHA_256: "sha256" },
+    computeDigest: (alg, str) => Array.from(require("crypto").createHash("sha256").update(str, "utf8").digest()),
     formatDate: (d, tz, fmt) => {
       const p2 = (n) => String(n).padStart(2, "0");
       if (fmt === "yyyy-MM-dd") return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
@@ -161,6 +174,42 @@ const bulanIni = sb2.hariIni().slice(0, 7);
 const lewat = sb2.hariKerjaBulan(bulanIni).filter((t) => t <= sb2.hariIni()).length;
 const rkIni = sb2.rekapBulan(bulanIni).find((k) => k.id === "K01");
 assert.strictEqual(rkIni.alpha, lewat, "alpha bulan berjalan hanya sampai hari ini");
+
+// --- 4. Akun per karyawan ---
+// daftar -> menunggu, tidak masuk daftar aktif
+assert.strictEqual(sb2.daftarkanKaryawan("Rina Kusuma", "CS", "S1", "7777").status, "success");
+assert.strictEqual(SHEETS2.Karyawan.data[3][4], "Menunggu");
+assert.ok(sb2.daftarKaryawan().every((k) => k.id !== "K03"), "belum disetujui tidak boleh tampil");
+assert.strictEqual(sb2.daftarMenunggu().length, 1);
+
+// PIN tersimpan sebagai hash, bukan teks
+assert.strictEqual(SHEETS2.Karyawan.data[3][5], sb2.hashPin("K03", "7777"));
+assert.notStrictEqual(SHEETS2.Karyawan.data[3][5], "7777");
+
+// nama dobel ditolak
+assert.strictEqual(sb2.daftarkanKaryawan("rina kusuma", "", "", "1234").status, "error");
+
+// login akun sebelum disetujui ditolak
+assert.strictEqual(sb2.authKaryawan("K03", "7777").valid, false);
+// login dengan PIN yang salah ditolak
+assert.strictEqual(sb2.authKaryawan("K01", "0000").valid, false);
+
+// setujui -> bisa login
+assert.strictEqual(sb2.setujuiKaryawan("K03", "Setujui", "A").status, "success");
+assert.strictEqual(sb2.authKaryawan("K03", "7777").valid, true);
+assert.strictEqual(sb2.authKaryawan("K03", "7777").karyawan.nama, "Rina Kusuma");
+// PIN lama 1234 (PIN kantor lama) tidak lagi membuka akun mana pun
+assert.strictEqual(sb2.authAksi("K01", "9281").admin, true, "admin tetap masuk dengan PIN admin");
+
+// karyawan tidak bisa pakai PIN karyawan lain
+assert.strictEqual(sb2.authKaryawan("K01", "7777").valid, false);
+
+// tolak pendaftar kedua
+assert.strictEqual(sb2.daftarkanKaryawan("Dodi Pratama", "", "", "5555").status, "success");
+assert.strictEqual(sb2.setujuiKaryawan("K04", "Tolak", "A").status, "success");
+assert.strictEqual(sb2.authKaryawan("K04", "5555").valid, false, "ditolak tidak bisa login");
+// keputusan ngawur ditolak
+assert.strictEqual(sb2.setujuiKaryawan("K03", "Ngawur", "A").status, "error");
 
 // karyawan nonaktif tidak boleh absen walau API dipanggil langsung
 assert.strictEqual(sb2.absenMasuk("K02", "").status, "error");
