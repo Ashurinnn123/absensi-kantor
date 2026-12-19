@@ -3,7 +3,7 @@
 Absensi karyawan kantor: check-in/check-out, hitung telat dan durasi kerja, izin/cuti, rekap bulanan untuk admin.
 Sheets jadi database, Apps Script jadi API, frontend statis (HTML/CSS/JS) supaya bisa di-host di GitHub Pages atau dibuka langsung dari Drive.
 
-Live: https://ashurinnn123.github.io/absensi-kantor/ (GitHub Pages, branch `main`).
+Live: https://ashurinnn123.github.io/absensi-kantor-v1/ (GitHub Pages, branch `main`).
 
 ## Struktur
 
